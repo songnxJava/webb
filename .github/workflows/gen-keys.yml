@@ -1,0 +1,24 @@
+name: gen-keys
+on:
+  workflow_dispatch:
+
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: 生成固定签名 keystore
+        run: |
+          keytool -genkeypair -v -keystore yite.jks -alias yite \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass yite2026 -keypass yite2026 \
+            -dname "CN=Yite, OU=Yite, O=Yite, L=Jinan, ST=Shandong, C=CN"
+          base64 -w0 yite.jks > yite.jks.b64
+          wc -c yite.jks yite.jks.b64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yite-keystore
+          path: yite.jks.b64
