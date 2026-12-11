@@ -1,7 +1,7 @@
 name: build-apk
 
-# 在 GitHub 云端编译 APK：本地不用装 Android Studio / SDK / git
-# 工程源码放在仓库根目录的 bridge-src.zip，构建前先解压
+# 在 GitHub 云端编译 APK：本地零安装
+# 工程源码打包在仓库根目录 bridge-src.zip，构建前解压到 android-bridge/
 on:
   workflow_dispatch:
   push:
@@ -34,17 +34,30 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: 装 Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: 接受许可并装平台
+      - name: 确认 Android SDK（用 runner 自带）
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME" || true
+          ls "$ANDROID_HOME/platforms" || true
+          ls "$ANDROID_HOME/build-tools" || true
+
+      - name: 补装 android-34 与 build-tools（缺才装）
+        run: |
+          set -e
+          if command -v sdkmanager >/dev/null 2>&1; then SDKM=sdkmanager;
+          else SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"; fi
+          echo "sdkmanager=$SDKM"
+          "$SDKM" --version
+          if [ ! -d "$ANDROID_HOME/platforms/android-34" ] || [ ! -d "$ANDROID_HOME/build-tools/34.0.0" ]; then
+            yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+            "$SDKM" --install "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+          else
+            echo "已存在 android-34 / build-tools 34.0.0"
+          fi
 
       - name: 编译 Debug APK（自带调试签名，可直接安装）
         working-directory: android-bridge
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon --stacktrace assembleDebug
 
       - name: 上传 APK
         uses: actions/upload-artifact@v4
